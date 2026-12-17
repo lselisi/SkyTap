@@ -1,0 +1,7 @@
+* text=auto
+*.sh text eol=lf
+ksu/META-INF/com/google/android/update-binary text eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary

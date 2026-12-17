@@ -1,0 +1,35 @@
+# Build outputs and local tooling
+/build/
+/dist/
+/.toolchain/
+/tools/__pycache__/
+*.pyc
+__pycache__/
+*.class
+*.jks
+*.keystore
+release-keys/
+.release/
+secrets/
+keystore.properties
+release.properties
+*.p12
+*.pfx
+
+# IDE / OS
+.idea/
+.gradle/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local test screenshots and logs (never commit personal captures)
+*.png
+*.jpg
+*.jpeg
+*.webp
+!module/app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground.webp
+!module/app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp
+*.log
+*.webm
