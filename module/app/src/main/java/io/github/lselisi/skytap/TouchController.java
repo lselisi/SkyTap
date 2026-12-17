@@ -31,7 +31,7 @@ final class TouchController {
             shiftActive = false;
             shiftPointer = -1;
             ++shiftGen;
-            boolean ok = bridge.send("SU");
+            boolean ok = bridge.shiftUp();
             Diag.w("SHIFT watchdog released after max hold; send=" + ok);
         }
     };
@@ -55,7 +55,7 @@ final class TouchController {
                     if (result == CHoldGate.RESULT_STALE) return;
                     cTracking = cGate.isTracking();
                     if (result == CHoldGate.RESULT_TRIGGER) {
-                        if (bridge.send("C")) {
+                        if (bridge.shortPressC()) {
                             Diag.i("B pass -> C short press " + Protocol.C_SHORT_MS + "ms");
                         } else {
                             Diag.i("B pass but daemon unavailable -> C not triggered");
@@ -184,7 +184,7 @@ final class TouchController {
                 if (gen != shiftGen || !shiftPending || shiftPointer != pid) return;
                 shiftPending = false;
                 if (pass) {
-                    if (bridge.send("SD")) {
+                    if (bridge.shiftDown()) {
                         shiftActive = true;
                         Diag.i("B pass -> SHIFT DOWN");
                         handler.removeCallbacks(shiftWatchdog);
@@ -209,7 +209,7 @@ final class TouchController {
         ++shiftGen;
         handler.removeCallbacks(shiftWatchdog);
         if (wasActive && sendUp) {
-            boolean ok = bridge.send("SU");
+            boolean ok = bridge.shiftUp();
             Diag.i("SHIFT UP (" + reason + "); send=" + ok);
         }
     }

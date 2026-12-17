@@ -9,6 +9,7 @@ public final class CoreSelfTest {
 
     public static void main(String[] args) {
         testZones();
+        testProtocolConstants();
         testCHoldGate();
         testWhiteAnchorDetector();
         System.out.println("ALL TESTS PASSED (" + checks + " checks)");
@@ -38,6 +39,22 @@ public final class CoreSelfTest {
         check(!Protocol.inZone(c, 0.03f, 0.9951f), "C bottom outside");
         check(Protocol.C_LONGPRESS_MS == 1000L, "C hold is 1 second");
         check(Protocol.C_SHORT_MS == 50L, "C short press is 50 ms");
+    }
+
+    private static void testProtocolConstants() {
+        check(Protocol.PORT == 45731, "daemon port");
+        check(Protocol.AUTH_TOKEN != null && !Protocol.AUTH_TOKEN.isEmpty(), "auth token");
+        check("AUTH".equals(Protocol.CMD_AUTH), "auth command");
+        check("PING".equals(Protocol.CMD_PING), "ping command");
+        check("SD".equals(Protocol.CMD_SHIFT_DOWN), "shift down command");
+        check("SU".equals(Protocol.CMD_SHIFT_UP), "shift up command");
+        check("C".equals(Protocol.CMD_C), "C command");
+        check("OK".equals(Protocol.RESP_OK), "OK response");
+        check("PONG".equals(Protocol.RESP_PONG), "PONG response");
+        check("ERR".equals(Protocol.RESP_ERR), "ERR response");
+        check(!Protocol.CMD_AUTH.equals(Protocol.CMD_PING)
+                && !Protocol.CMD_SHIFT_DOWN.equals(Protocol.CMD_SHIFT_UP)
+                && !Protocol.CMD_C.equals(Protocol.CMD_PING), "commands are distinct");
     }
 
     private static void testCHoldGate() {

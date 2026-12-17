@@ -11,7 +11,19 @@ final class BridgeClient {
     private Socket socket;
     private OutputStream out;
 
-    synchronized boolean send(String command) {
+    boolean shiftDown() {
+        return send(Protocol.CMD_SHIFT_DOWN);
+    }
+
+    boolean shiftUp() {
+        return send(Protocol.CMD_SHIFT_UP);
+    }
+
+    boolean shortPressC() {
+        return send(Protocol.CMD_C);
+    }
+
+    private synchronized boolean send(String command) {
         try {
             return write(command, false);
         } catch (IOException first) {
@@ -42,7 +54,7 @@ final class BridgeClient {
         s.connect(new InetSocketAddress(loopback, Protocol.PORT), 250);
         s.setTcpNoDelay(true);
         OutputStream o = s.getOutputStream();
-        o.write(("AUTH " + Protocol.AUTH_TOKEN + "\n").getBytes(StandardCharsets.US_ASCII));
+        o.write((Protocol.CMD_AUTH + " " + Protocol.AUTH_TOKEN + "\n").getBytes(StandardCharsets.US_ASCII));
         o.flush();
         socket = s;
         out = o;

@@ -19,5 +19,15 @@ jobs:
           java-version: "21"
       - name: Run offline pure-JVM tests (no screenshots, no network)
         run: python3 tools/run_tests.py
+      - name: Test build helpers and generated protocol header
+        run: python3 -m unittest discover -s tools/tests -p "test_*.py" -v
+      - name: Compile and run host protocol parser tests
+        run: |
+          mkdir -p build/ci
+          python3 -c "from pathlib import Path; from buildkit import protocol; protocol.write_header(Path('build/ci/skytap_protocol.h'))"
+          cc -std=c11 -Wall -Wextra -Werror -Idaemon -Ibuild/ci tools/tests/test_protocol.c daemon/protocol.c -o build/ci/test_protocol
+          ./build/ci/test_protocol
+        env:
+          PYTHONPATH: tools
       - name: Byte-compile Python scripts
-        run: python3 -m py_compile build.py tools/run_tests.py
+        run: python3 -m compileall -q build.py tools

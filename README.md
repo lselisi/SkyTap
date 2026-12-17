@@ -17,7 +17,7 @@
 
 ## 使用方法
 
-1. 从 [Releases](https://github.com/lselisi/SkyTap/releases/latest) 下载 `SkyTap-v1.1.4.zip`
+1. 从 [Releases](https://github.com/lselisi/SkyTap/releases/latest) 下载最新的 `SkyTap-v*.zip`（当前为 `SkyTap-v1.1.5.zip`）
 2. KernelSU 管理器 → 模块 → 从本地安装 → 重启手机并解锁一次
 3. LSPosed 管理器 → 模块 → 启用 SkyTap → 作用域勾选「光·遇」
 4. 强行停止光·遇后重新打开，进入主页面即可使用
@@ -26,17 +26,17 @@
 <!-- BEGIN:AUTO-CONFIG -->
 ## 版本与下载（由 build.py 自动生成）
 
-- 版本：**v1.1.4**（versionCode `15`）
+- 版本：**v1.1.5**（versionCode `16`）
 - 构建类型：**Release**
 - Shift（H）：X `1%–8%`，Y `25%–75%`
 - C（左下）：X `0.5%–8%`，Y `92%–99.5%`
 
 | 文件 | 大小 | SHA-256 |
 |---|---:|---|
-| `SkyTap-v1.1.4.zip`（KernelSU 一体化模块，推荐下载，单文件即可） | 51,108 bytes | `e146a1f0c60ed70b7a3cf1af017a0300fa48bdcc553eea15ba4d9555889d4336` |
-| `SkyTap-LSPosed-v1.1.4.apk`（独立 APK，仅供手动安装/单独更新模块） | 49,879 bytes | `c54fe41468255bff15665e972d0f223a73523be6e2a3bb2a86c9f318ffa35b0b` |
+| `SkyTap-v1.1.5.zip`（KernelSU 一体化模块，推荐下载，单文件即可） | 51,383 bytes | `8fb4c8369a3ff7c8e91e205f32966f547b4cf480ebbf9c36c1ea43281a38155a` |
+| `SkyTap-LSPosed-v1.1.5.apk`（独立 APK，仅供手动安装/单独更新模块） | 53,975 bytes | `1af090cc7ebe13b91548334324364696fdd2a31707b4a993ef6daee79ea6bdad` |
 
-普通用户只需下载 **`SkyTap-v1.1.4.zip`**（KernelSU 一体化模块）。
+普通用户只需下载 **`SkyTap-v1.1.5.zip`**（KernelSU 一体化模块）。
 
 <!-- END:AUTO-CONFIG -->
 

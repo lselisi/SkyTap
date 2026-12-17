@@ -6,6 +6,15 @@ final class Protocol {
     static final int PORT = 45731;
     static final String AUTH_TOKEN = "skytap-v1-9f4c2a71d8e64b03";
 
+    static final String CMD_AUTH = "AUTH";
+    static final String CMD_PING = "PING";
+    static final String CMD_SHIFT_DOWN = "SD";
+    static final String CMD_SHIFT_UP = "SU";
+    static final String CMD_C = "C";
+    static final String RESP_OK = "OK";
+    static final String RESP_PONG = "PONG";
+    static final String RESP_ERR = "ERR";
+
     static final String TARGET_PACKAGE = "com.netease.sky";
     static final String MAIN_ACTIVITY = "com.tgc.sky.netease.GameActivity_Netease";
 

@@ -18,11 +18,10 @@
 #include <time.h>
 #include <unistd.h>
 
-#define STX_PORT 45731
-#define STX_AUTH_TOKEN "skytap-v1-9f4c2a71d8e64b03"
+#include "protocol.h"
+
 #define STX_MAX_CLIENTS 8
 #define STX_LINE_MAX 192
-#define STX_C_PRESS_MS 50
 
 static volatile sig_atomic_t g_stop = 0;
 
@@ -130,53 +129,41 @@ static void close_client(struct client *clients, int i, int *owner, struct kb_st
 
 static int handle_line(struct client *clients, int ci, int *owner, struct kb_state *kb, char *line) {
     struct client *cl = &clients[ci];
-    size_t n = strlen(line);
-    while (n > 0 && (line[n - 1] == '\r' || line[n - 1] == '\n')) line[--n] = '\0';
-    if (n == 0) return 0;
+    struct stx_parse_result result = skytap_protocol_parse(line, &cl->authed);
+    if (result.reply != NULL && send_str(cl->fd, result.reply) < 0) return -1;
+    if (result.close_after) return -1;
 
-    if (!cl->authed) {
-        if (strncmp(line, "AUTH ", 5) == 0 && strcmp(line + 5, STX_AUTH_TOKEN) == 0) {
-            cl->authed = 1;
-            return send_str(cl->fd, "OK\n");
-        }
-        send_str(cl->fd, "ERR\n");
-        return -1;
-    }
-
-    if (strcmp(line, "PING") == 0) {
-        return send_str(cl->fd, "PONG\n");
-    }
-    if (strcmp(line, "SD") == 0) {
-        if (*owner == -1 || *owner == ci) {
-            *owner = ci;
-            if (!kb->shift_down) {
-                kb->shift_down = 1;
-                kb_update(kb);
+    switch (result.action) {
+        case STX_ACTION_SHIFT_DOWN:
+            if (*owner == -1 || *owner == ci) {
+                *owner = ci;
+                if (!kb->shift_down) {
+                    kb->shift_down = 1;
+                    kb_update(kb);
+                }
             }
-        }
-        return 0;
-    }
-    if (strcmp(line, "SU") == 0) {
-        if (*owner == ci && kb->shift_down) {
-            kb->shift_down = 0;
-            kb_update(kb);
-
-            if (!kb->c_down) *owner = -1;
-        }
-        return 0;
-    }
-    if (strcmp(line, "C") == 0) {
-        if (*owner == -1 || *owner == ci) {
-            *owner = ci;
-            if (!kb->c_down) {
-                kb->c_down = 1;
-                kb->c_release_at_ms = now_ms() + STX_C_PRESS_MS;
+            break;
+        case STX_ACTION_SHIFT_UP:
+            if (*owner == ci && kb->shift_down) {
+                kb->shift_down = 0;
                 kb_update(kb);
+                if (!kb->c_down) *owner = -1;
             }
-        }
-        return 0;
+            break;
+        case STX_ACTION_PRESS_C:
+            if (*owner == -1 || *owner == ci) {
+                *owner = ci;
+                if (!kb->c_down) {
+                    kb->c_down = 1;
+                    kb->c_release_at_ms = now_ms() + STX_C_PRESS_MS;
+                    kb_update(kb);
+                }
+            }
+            break;
+        default:
+            break;
     }
-    return send_str(cl->fd, "ERR\n");
+    return 0;
 }
 
 static int setup_listener(void) {
