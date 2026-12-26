@@ -54,7 +54,7 @@ int main(void) {
     expect_line("PING extra\n", 1, STX_ACTION_INVALID, STX_RESP_ERR "\n", 0, 1);
     expect_line("SD\n", 1, STX_ACTION_SHIFT_DOWN, NULL, 0, 1);
     expect_line("SU\n", 1, STX_ACTION_SHIFT_UP, NULL, 0, 1);
-    expect_line("C\r\n", 1, STX_ACTION_PRESS_C, NULL, 0, 1);
+    expect_line("C\r\n", 1, STX_ACTION_INVALID, STX_RESP_ERR "\n", 0, 1);
     expect_line("C \n", 1, STX_ACTION_INVALID, STX_RESP_ERR "\n", 0, 1);
     expect_line(valid_auth, 1, STX_ACTION_INVALID, STX_RESP_ERR "\n", 0, 1);
     expect_line("\r\n", 1, STX_ACTION_NONE, NULL, 0, 1);

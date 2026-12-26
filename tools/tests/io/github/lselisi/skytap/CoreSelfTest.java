@@ -10,7 +10,7 @@ public final class CoreSelfTest {
     public static void main(String[] args) {
         testZones();
         testProtocolConstants();
-        testCHoldGate();
+        testCooldown();
         testWhiteAnchorDetector();
         System.out.println("ALL TESTS PASSED (" + checks + " checks)");
     }
@@ -21,24 +21,17 @@ public final class CoreSelfTest {
     }
 
     private static void testZones() {
-        final float[] h = Protocol.ZONE_SHIFT;
+        final float[] h = Protocol.ZONE_H;
         check(h[0] == 0.010f && h[1] == 0.250f && h[2] == 0.080f && h[3] == 0.750f, "H constants");
-        check(Protocol.inZone(h, 0.010f, 0.250f), "H top-left inclusive");
-        check(Protocol.inZone(h, 0.080f, 0.750f), "H bottom-right inclusive");
-        check(!Protocol.inZone(h, 0.0099f, 0.30f), "H left outside");
-        check(!Protocol.inZone(h, 0.0801f, 0.30f), "H right outside");
-        check(!Protocol.inZone(h, 0.05f, 0.2499f), "H top outside");
-        check(!Protocol.inZone(h, 0.05f, 0.7501f), "H bottom outside");
-
-        final float[] c = Protocol.ZONE_C;
-        check(Protocol.inZone(c, 0.005f, 0.920f), "C top-left inclusive");
-        check(Protocol.inZone(c, 0.080f, 0.995f), "C bottom-right inclusive");
-        check(!Protocol.inZone(c, 0.0049f, 0.95f), "C left outside");
-        check(!Protocol.inZone(c, 0.0801f, 0.95f), "C right outside");
-        check(!Protocol.inZone(c, 0.03f, 0.9199f), "C top outside");
-        check(!Protocol.inZone(c, 0.03f, 0.9951f), "C bottom outside");
-        check(Protocol.C_LONGPRESS_MS == 1000L, "C hold is 1 second");
-        check(Protocol.C_SHORT_MS == 50L, "C short press is 50 ms");
+        check(Protocol.inZone(0.010f, 0.250f), "H top-left inclusive");
+        check(Protocol.inZone(0.080f, 0.750f), "H bottom-right inclusive");
+        check(!Protocol.inZone(0.0099f, 0.30f), "H left outside");
+        check(!Protocol.inZone(0.0801f, 0.30f), "H right outside");
+        check(!Protocol.inZone(0.05f, 0.2499f), "H top outside");
+        check(!Protocol.inZone(0.05f, 0.7501f), "H bottom outside");
+        check(!Protocol.inZone(0.03f, 0.96f), "old lower-left zone is outside H");
+        check(Protocol.SHIFT_COOLDOWN_MS == 10000L, "H cooldown is 10 seconds");
+        check(Protocol.SHIFT_MAX_HOLD_MS == 10000L, "H max hold is 10 seconds");
     }
 
     private static void testProtocolConstants() {
@@ -48,63 +41,32 @@ public final class CoreSelfTest {
         check("PING".equals(Protocol.CMD_PING), "ping command");
         check("SD".equals(Protocol.CMD_SHIFT_DOWN), "shift down command");
         check("SU".equals(Protocol.CMD_SHIFT_UP), "shift up command");
-        check("C".equals(Protocol.CMD_C), "C command");
         check("OK".equals(Protocol.RESP_OK), "OK response");
         check("PONG".equals(Protocol.RESP_PONG), "PONG response");
         check("ERR".equals(Protocol.RESP_ERR), "ERR response");
         check(!Protocol.CMD_AUTH.equals(Protocol.CMD_PING)
-                && !Protocol.CMD_SHIFT_DOWN.equals(Protocol.CMD_SHIFT_UP)
-                && !Protocol.CMD_C.equals(Protocol.CMD_PING), "commands are distinct");
+                && !Protocol.CMD_AUTH.equals(Protocol.CMD_SHIFT_DOWN)
+                && !Protocol.CMD_AUTH.equals(Protocol.CMD_SHIFT_UP)
+                && !Protocol.CMD_PING.equals(Protocol.CMD_SHIFT_DOWN)
+                && !Protocol.CMD_PING.equals(Protocol.CMD_SHIFT_UP)
+                && !Protocol.CMD_SHIFT_DOWN.equals(Protocol.CMD_SHIFT_UP), "commands are distinct");
     }
 
-    private static void testCHoldGate() {
-        CHoldGate g = new CHoldGate();
-        check(g.state() == CHoldGate.NONE && g.pointer() == -1, "gate initial NONE");
-        check(g.begin(7), "begin pointer 7");
-        check(g.state() == CHoldGate.WAIT && g.isWaiting() && g.isTracking(), "gate WAIT");
-        check(!g.begin(8), "second pointer ignored while active");
-        long gen = g.generation();
-        check(g.onProbeResult(7, gen, true) == CHoldGate.RESULT_STALE, "no result before timer");
-        check(g.startProbe(7, gen), "timer starts probe");
-        check(g.state() == CHoldGate.PROBE && g.isTracking(), "gate PROBE");
-        check(!g.startProbe(7, gen), "timer cannot re-arm probe");
-        long gen2 = g.generation();
-        check(g.onProbeResult(7, gen2, true) == CHoldGate.RESULT_TRIGGER, "probe pass triggers immediately (finger still down)");
-        check(g.state() == CHoldGate.DONE && !g.isTracking(), "gate DONE, no longer tracking");
-        check(g.onProbeResult(7, gen2, true) == CHoldGate.RESULT_STALE, "duplicate callback is stale");
-        check(!g.startProbe(7, gen2), "cannot retrigger while finger down");
-        check(g.release(8) == false, "release wrong pointer ignored");
-        check(g.release(7), "release resets");
-        check(g.state() == CHoldGate.NONE && g.pointer() == -1, "gate NONE after release");
-        check(g.begin(9), "new gesture after release");
-        check(g.generation() != gen2, "generation advances");
-
-        CHoldGate n = new CHoldGate();
-        n.begin(1);
-        long ng = n.generation();
-        n.release(1);
-        check(!n.startProbe(1, ng), "stale timer after early up rejected");
-        n.begin(2);
-        long ng2 = n.generation();
-        n.cancel();
-        check(!n.startProbe(2, ng2), "stale timer after cancel rejected");
-
-        CHoldGate d = new CHoldGate();
-        d.begin(3);
-        long dg = d.generation();
-        d.startProbe(3, dg);
-        check(d.onProbeResult(3, dg, false) == CHoldGate.RESULT_DENY, "probe deny");
-        check(d.state() == CHoldGate.FAILED && !d.isTracking(), "gate FAILED");
-        check(!d.startProbe(3, dg), "failed can't trigger");
-        check(d.release(3), "release after failed");
-
-        CHoldGate p = new CHoldGate();
-        p.begin(4);
-        long pg = p.generation();
-        p.startProbe(4, pg);
-        p.release(4);
-        check(p.onProbeResult(4, pg, true) == CHoldGate.RESULT_STALE, "late pass after up ignored");
-        check(p.state() == CHoldGate.NONE, "late pass does not change state");
+    private static void testCooldown() {
+        Cooldown c = new Cooldown();
+        check(!c.isActive(0L), "cooldown initially inactive");
+        check(!c.isActive(Long.MAX_VALUE), "cooldown never armed");
+        c.start(1000L, Protocol.SHIFT_COOLDOWN_MS);
+        check(c.isActive(1000L), "cooldown active at trigger time");
+        check(c.isActive(10999L), "cooldown active before 10s");
+        check(!c.isActive(11000L), "cooldown ends at 10s boundary");
+        check(!c.isActive(12000L), "cooldown remains inactive");
+        c.start(20000L, Protocol.SHIFT_COOLDOWN_MS);
+        check(c.isActive(29999L), "new trigger restarts cooldown");
+        check(!c.isActive(30000L), "restarted cooldown ends at boundary");
+        Cooldown custom = new Cooldown();
+        custom.start(500L, 100L);
+        check(custom.isActive(599L) && !custom.isActive(600L), "cooldown duration is parameterized");
     }
 
     private static int rgb(int r, int g, int b) {

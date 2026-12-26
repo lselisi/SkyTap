@@ -11,12 +11,10 @@ class ProtocolError(ValueError):
 SHARED_CONSTANTS = (
     ("int", "PORT", "STX_PORT"),
     ("string", "AUTH_TOKEN", "STX_AUTH_TOKEN"),
-    ("long", "C_SHORT_MS", "STX_C_PRESS_MS"),
     ("string", "CMD_AUTH", "STX_CMD_AUTH"),
     ("string", "CMD_PING", "STX_CMD_PING"),
     ("string", "CMD_SHIFT_DOWN", "STX_CMD_SHIFT_DOWN"),
     ("string", "CMD_SHIFT_UP", "STX_CMD_SHIFT_UP"),
-    ("string", "CMD_C", "STX_CMD_C"),
     ("string", "RESP_OK", "STX_RESP_OK"),
     ("string", "RESP_PONG", "STX_RESP_PONG"),
     ("string", "RESP_ERR", "STX_RESP_ERR"),
@@ -28,8 +26,6 @@ def _parse_values(text):
     for kind, name, _ in SHARED_CONSTANTS:
         if kind == "int":
             pattern = rf"static\s+final\s+int\s+{name}\s*=\s*([0-9_]+)\s*;"
-        elif kind == "long":
-            pattern = rf"static\s+final\s+long\s+{name}\s*=\s*([0-9_]+)[lL]?\s*;"
         else:
             pattern = rf'static\s+final\s+String\s+{name}\s*=\s*"([^"\\]*)"\s*;'
         match = re.search(pattern, text)
@@ -37,8 +33,8 @@ def _parse_values(text):
             raise ProtocolError(f"cannot find {name} in Protocol.java")
         raw = match.group(1)
         values[name] = raw if kind == "string" else int(raw.replace("_", ""))
-    if values["C_SHORT_MS"] <= 0:
-        raise ProtocolError("C_SHORT_MS must be positive")
+    if not 0 < values["PORT"] <= 65535:
+        raise ProtocolError("PORT out of range")
     for kind, name, _ in SHARED_CONSTANTS:
         if kind == "string" and not values[name]:
             raise ProtocolError(f"{name} must not be empty")
@@ -66,8 +62,6 @@ def header_from_text(text):
         value = values[name]
         if kind == "string":
             rendered = _c_literal(value)
-        elif kind == "long":
-            rendered = f"{value}L"
         else:
             rendered = str(value)
         lines.append(f"#define {macro} {rendered}")

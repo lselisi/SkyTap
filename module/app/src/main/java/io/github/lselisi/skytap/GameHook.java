@@ -7,7 +7,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 
-import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
 
 import de.robv.android.xposed.XC_MethodHook;
@@ -16,7 +15,6 @@ import de.robv.android.xposed.XposedBridge;
 final class GameHook {
     private static boolean installed = false;
     private static TouchController controller;
-    private static WeakReference<SurfaceView> largestSurface = new WeakReference<SurfaceView>(null);
 
     private GameHook() {}
 
@@ -63,8 +61,9 @@ final class GameHook {
     private static void onDispatch(Activity activity, MotionEvent ev) {
         if (ev == null) return;
         int action = ev.getActionMasked();
-
-        if (action == MotionEvent.ACTION_MOVE && !controller.isTrackingC()) return;
+        boolean down = action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN;
+        boolean up = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP;
+        if (!down && !up && action != MotionEvent.ACTION_CANCEL) return;
         Window window = activity.getWindow();
         if (window == null) return;
         View decor = window.getDecorView();
@@ -73,12 +72,12 @@ final class GameHook {
                 && decor.getWindowVisibility() == View.VISIBLE
                 && !activity.isFinishing()
                 && !activity.isDestroyed();
-        TouchSample sample = TouchSample.capture(ev, activity.getResources().getDisplayMetrics().widthPixels,
-                activity.getResources().getDisplayMetrics().heightPixels, focused);
+        int screenW = activity.getResources().getDisplayMetrics().widthPixels;
+        int screenH = activity.getResources().getDisplayMetrics().heightPixels;
+        TouchSample sample = TouchSample.capture(ev, screenW, screenH, focused);
         SurfaceView sv = null;
-        if (focused && (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN)) {
+        if (focused && down && Protocol.inZone(sample.nx, sample.ny)) {
             sv = findLargestSurface(decor);
-            if (sv != null) largestSurface = new WeakReference<SurfaceView>(sv);
         }
         controller.onTouchSample(sample, sv);
     }

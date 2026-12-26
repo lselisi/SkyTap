@@ -1,4 +1,3 @@
-
 #define _GNU_SOURCE
 
 #include <arpa/inet.h>
@@ -15,7 +14,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
-#include <time.h>
 #include <unistd.h>
 
 #include "protocol.h"
@@ -46,8 +44,6 @@ static const uint8_t hid_keyboard_desc[] = {
 struct kb_state {
     int fd;
     int shift_down;
-    int c_down;
-    long long c_release_at_ms;
 };
 
 struct client {
@@ -56,12 +52,6 @@ struct client {
     char buf[STX_LINE_MAX];
     size_t len;
 };
-
-static long long now_ms(void) {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (long long)ts.tv_sec * 1000LL + ts.tv_nsec / 1000000LL;
-}
 
 static int write_event(int fd, struct uhid_event *ev) {
     ssize_t n;
@@ -75,13 +65,12 @@ static int write_event(int fd, struct uhid_event *ev) {
     return 0;
 }
 
-static int send_report(int fd, int shift, int c) {
+static int send_report(int fd, int shift) {
     struct uhid_event ev;
     uint8_t report[8];
     memset(&ev, 0, sizeof(ev));
     memset(report, 0, sizeof(report));
     if (shift) report[0] |= 0x02;
-    if (c) report[2] = 0x06;
     ev.type = UHID_INPUT2;
     ev.u.input2.size = sizeof(report);
     memcpy(ev.u.input2.data, report, sizeof(report));
@@ -89,14 +78,12 @@ static int send_report(int fd, int shift, int c) {
 }
 
 static void kb_update(struct kb_state *kb) {
-    send_report(kb->fd, kb->shift_down, kb->c_down);
+    send_report(kb->fd, kb->shift_down);
 }
 
 static void kb_release_all(struct kb_state *kb) {
-    if (!kb->shift_down && !kb->c_down) return;
+    if (!kb->shift_down) return;
     kb->shift_down = 0;
-    kb->c_down = 0;
-    kb->c_release_at_ms = 0;
     kb_update(kb);
 }
 
@@ -118,7 +105,6 @@ static void close_client(struct client *clients, int i, int *owner, struct kb_st
     if (clients[i].fd < 0) return;
     if (*owner == i) {
         *owner = -1;
-
         kb_release_all(kb);
     }
     close(clients[i].fd);
@@ -147,17 +133,7 @@ static int handle_line(struct client *clients, int ci, int *owner, struct kb_sta
             if (*owner == ci && kb->shift_down) {
                 kb->shift_down = 0;
                 kb_update(kb);
-                if (!kb->c_down) *owner = -1;
-            }
-            break;
-        case STX_ACTION_PRESS_C:
-            if (*owner == -1 || *owner == ci) {
-                *owner = ci;
-                if (!kb->c_down) {
-                    kb->c_down = 1;
-                    kb->c_release_at_ms = now_ms() + STX_C_PRESS_MS;
-                    kb_update(kb);
-                }
+                *owner = -1;
             }
             break;
         default:
@@ -208,8 +184,6 @@ int main(void) {
 
     kb.fd = open("/dev/uhid", O_RDWR | O_CLOEXEC);
     kb.shift_down = 0;
-    kb.c_down = 0;
-    kb.c_release_at_ms = 0;
     if (kb.fd < 0) {
         fprintf(stderr, "skytapd: open /dev/uhid failed: %s\n", strerror(errno));
         return 1;
@@ -255,7 +229,7 @@ int main(void) {
             if (read(kb.fd, &ev, sizeof(ev)) <= 0) break;
         }
     }
-    send_report(kb.fd, 0, 0);
+    send_report(kb.fd, 0);
     usleep(50000);
 
     listen_fd = setup_listener();
@@ -278,13 +252,7 @@ int main(void) {
         struct pollfd pfds[2 + STX_MAX_CLIENTS];
         int map[2 + STX_MAX_CLIENTS];
         int nfds = 0;
-        int timeout = -1;
         int rc;
-
-        if (kb.c_down) {
-            long long left = kb.c_release_at_ms - now_ms();
-            timeout = left <= 0 ? 0 : (left > 1000 ? 1000 : (int)left);
-        }
 
         pfds[nfds].fd = kb.fd;
         pfds[nfds].events = POLLIN;
@@ -303,26 +271,16 @@ int main(void) {
             }
         }
 
-        rc = poll(pfds, (nfds_t)nfds, timeout);
+        rc = poll(pfds, (nfds_t)nfds, -1);
         if (rc < 0) {
             if (errno == EINTR) continue;
             break;
         }
 
-        if (kb.c_down && now_ms() >= kb.c_release_at_ms) {
-            kb.c_down = 0;
-            kb.c_release_at_ms = 0;
-            kb_update(&kb);
-            if (!kb.shift_down && owner >= 0) owner = -1;
-        }
-
-        if (rc == 0) continue;
-
         for (i = 0; i < nfds; i++) {
             short re = pfds[i].revents;
             if (!re) continue;
             if (map[i] == -1) {
-
                 ssize_t n = read(kb.fd, &ev, sizeof(ev));
                 if (n < 0 && errno != EINTR && errno != EAGAIN) {
                     fprintf(stderr, "skytapd: uhid read error: %s\n", strerror(errno));
@@ -377,7 +335,7 @@ int main(void) {
                     } else if (cl->len + 1 < sizeof(cl->buf)) {
                         cl->buf[cl->len++] = ch;
                     } else {
-                            close_client(clients, ci, &owner, &kb);
+                        close_client(clients, ci, &owner, &kb);
                         break;
                     }
                 }

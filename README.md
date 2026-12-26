@@ -5,8 +5,8 @@
 ## 功能
 
 - 左侧边缘点按触发“Shift”任务按键
-- 左下角长按 1 秒触发“C”聊天记录
 - 仅主页面生效，不拦截触控，无悬浮窗
+- H 区触发成功后冷却 10 秒，冷却期内按下不会再次触发
 - 单文件一体化安装
 
 ## 环境要求
@@ -17,7 +17,7 @@
 
 ## 使用方法
 
-1. 从 [Releases](https://github.com/lselisi/SkyTap/releases/latest) 下载最新的 `SkyTap-v*.zip`（当前为 `SkyTap-v1.1.5.zip`）
+1. 从 [Releases](https://github.com/lselisi/SkyTap/releases/latest) 下载最新的 `SkyTap-v*.zip`
 2. KernelSU 管理器 → 模块 → 从本地安装 → 重启手机并解锁一次
 3. LSPosed 管理器 → 模块 → 启用 SkyTap → 作用域勾选「光·遇」
 4. 强行停止光·遇后重新打开，进入主页面即可使用
@@ -26,26 +26,19 @@
 <!-- BEGIN:AUTO-CONFIG -->
 ## 版本与下载（由 build.py 自动生成）
 
-- 版本：**v1.1.5**（versionCode `16`）
+- 版本：**v1.1.6**（versionCode `17`）
 - 构建类型：**Release**
 - Shift（H）：X `1%–8%`，Y `25%–75%`
-- C（左下）：X `0.5%–8%`，Y `92%–99.5%`
+- H 区触发成功后冷却 10 秒，冷却期内不会再次触发
 
 | 文件 | 大小 | SHA-256 |
 |---|---:|---|
-| `SkyTap-v1.1.5.zip`（KernelSU 一体化模块，推荐下载，单文件即可） | 51,383 bytes | `8fb4c8369a3ff7c8e91e205f32966f547b4cf480ebbf9c36c1ea43281a38155a` |
-| `SkyTap-LSPosed-v1.1.5.apk`（独立 APK，仅供手动安装/单独更新模块） | 53,975 bytes | `1af090cc7ebe13b91548334324364696fdd2a31707b4a993ef6daee79ea6bdad` |
+| `SkyTap-v1.1.6.zip`（KernelSU 一体化模块，推荐下载，单文件即可） | 48,921 bytes | `44b98ca219cf075c384b770e07f364c10c2444b276c8347036c4f949998d870c` |
+| `SkyTap-LSPosed-v1.1.6.apk`（独立 APK，仅供手动安装/单独更新模块） | 49,879 bytes | `9e5a84c44b758f33d8344aa303e730f5b57f16477320eeb093f92ca166634b95` |
 
-普通用户只需下载 **`SkyTap-v1.1.5.zip`**（KernelSU 一体化模块）。
+普通用户只需下载 **`SkyTap-v1.1.6.zip`**（KernelSU 一体化模块）。
 
 <!-- END:AUTO-CONFIG -->
-
-## 热区范围
-
-| 按键 | 范围（相对屏幕宽高） |
-|---|---|
-| Shift（H） | X 1%–8%，Y 25%–75% |
-| C（左下） | X 0.5%–8%，Y 92%–99.5% |
 
 ## 常见问题
 

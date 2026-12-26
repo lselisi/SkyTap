@@ -9,7 +9,6 @@ enum stx_action {
     STX_ACTION_PING,
     STX_ACTION_SHIFT_DOWN,
     STX_ACTION_SHIFT_UP,
-    STX_ACTION_PRESS_C,
     STX_ACTION_INVALID
 };
 

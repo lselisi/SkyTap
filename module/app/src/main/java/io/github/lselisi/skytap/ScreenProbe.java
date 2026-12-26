@@ -9,25 +9,15 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 
 import java.lang.ref.WeakReference;
-import java.util.ArrayDeque;
 
 final class ScreenProbe {
     interface Callback {
         void onResult(boolean pass);
     }
 
-    private static final class Request {
-        final WeakReference<SurfaceView> viewRef;
-        final Callback cb;
-
-        Request(WeakReference<SurfaceView> viewRef, Callback cb) {
-            this.viewRef = viewRef;
-            this.cb = cb;
-        }
-    }
-
     private final Handler handler;
-    private final ArrayDeque<Request> pending = new ArrayDeque<Request>(2);
+    private WeakReference<SurfaceView> nextView;
+    private Callback nextCallback;
     private boolean busy;
     private Bitmap buffer;
     private int[] pixels;
@@ -39,21 +29,20 @@ final class ScreenProbe {
     }
 
     void verify(WeakReference<SurfaceView> viewRef, Callback cb) {
-        Request request = new Request(viewRef, cb);
         if (busy) {
-
-            pending.add(request);
+            nextView = viewRef;
+            nextCallback = cb;
             return;
         }
-        start(request);
+        start(viewRef, cb);
     }
 
-    private void start(Request request) {
+    private void start(WeakReference<SurfaceView> viewRef, Callback cb) {
         busy = true;
-        SurfaceView view = request.viewRef == null ? null : request.viewRef.get();
+        SurfaceView view = viewRef == null ? null : viewRef.get();
         if (view == null) {
             Diag.w("B fail: SurfaceView reference is null");
-            finish(request.cb, false);
+            finish(cb, false);
             return;
         }
         SurfaceHolder holder = view.getHolder();
@@ -63,7 +52,7 @@ final class ScreenProbe {
         if (surface == null || !surface.isValid() || w <= 0 || h <= 0) {
             Diag.w("B fail: surface not ready holder=" + (holder != null)
                     + " valid=" + (surface != null && surface.isValid()) + " " + w + "x" + h);
-            finish(request.cb, false);
+            finish(cb, false);
             return;
         }
         final int left = (int) Math.floor(w * WhiteAnchorDetector.ROI_LEFT);
@@ -74,7 +63,7 @@ final class ScreenProbe {
         final int rh = bottom - top;
         if (rw <= 0 || rh <= 0) {
             Diag.w("B fail: empty ROI " + left + "," + top + "," + right + "," + bottom);
-            finish(request.cb, false);
+            finish(cb, false);
             return;
         }
         final int srcW = w;
@@ -108,13 +97,13 @@ final class ScreenProbe {
                             } catch (Throwable t) {
                                 Diag.e("B fail: pixel read threw", t);
                             } finally {
-                                finish(request.cb, ok);
+                                finish(cb, ok);
                             }
                         }
                     }, handler);
         } catch (Throwable t) {
             Diag.e("B fail: PixelCopy.request threw", t);
-            finish(request.cb, false);
+            finish(cb, false);
         }
     }
 
@@ -125,8 +114,13 @@ final class ScreenProbe {
             Diag.e("B callback threw", t);
         } finally {
             busy = false;
-            Request next = pending.poll();
-            if (next != null) start(next);
+            if (nextCallback != null) {
+                WeakReference<SurfaceView> viewRef = nextView;
+                Callback cbNext = nextCallback;
+                nextView = null;
+                nextCallback = null;
+                start(viewRef, cbNext);
+            }
         }
     }
 }

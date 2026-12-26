@@ -19,18 +19,16 @@ final class BridgeClient {
         return send(Protocol.CMD_SHIFT_UP);
     }
 
-    boolean shortPressC() {
-        return send(Protocol.CMD_C);
-    }
-
     private synchronized boolean send(String command) {
         try {
-            return write(command, false);
+            write(command);
+            return true;
         } catch (IOException first) {
             Diag.w("bridge first attempt failed: " + first);
             closeQuietly();
             try {
-                return write(command, true);
+                write(command);
+                return true;
             } catch (IOException second) {
                 Diag.w("bridge reconnect failed: " + second);
                 closeQuietly();
@@ -39,12 +37,10 @@ final class BridgeClient {
         }
     }
 
-    private boolean write(String command, boolean forceReconnect) throws IOException {
-        if (forceReconnect) closeQuietly();
+    private void write(String command) throws IOException {
         if (socket == null || socket.isClosed() || !socket.isConnected()) connect();
         out.write((command + "\n").getBytes(StandardCharsets.US_ASCII));
         out.flush();
-        return true;
     }
 
     private void connect() throws IOException {
@@ -60,7 +56,7 @@ final class BridgeClient {
         out = o;
     }
 
-    synchronized void closeQuietly() {
+    private void closeQuietly() {
         if (socket != null) {
             try {
                 socket.close();

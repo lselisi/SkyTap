@@ -13,7 +13,7 @@
             android:value="true" />
         <meta-data
             android:name="xposeddescription"
-            android:value="光·遇主页面热区触发虚拟键盘 Shift / C（需配合 KernelSU 守护进程）" />
+            android:value="光·遇主页面 H 区触发虚拟键盘 Shift（需配合 KernelSU 守护进程）" />
         <meta-data
             android:name="xposedminversion"
             android:value="93" />

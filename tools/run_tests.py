@@ -2,7 +2,7 @@
 """Offline pure-JVM unit tests for SkyTap.
 
 No network access, no Android device, no screenshot files are read or written.
-Only Protocol, CHoldGate and WhiteAnchorDetector plus the synthetic test fixture
+Only Protocol, Cooldown and WhiteAnchorDetector plus the synthetic test fixture
 are compiled and executed. Optional screenshot regression lives separately in
 tools/selftest and is never run by CI.
 """
@@ -45,7 +45,7 @@ def main():
     (work / "classes").mkdir(parents=True)
     sources = [
         SRC / "Protocol.java",
-        SRC / "CHoldGate.java",
+        SRC / "Cooldown.java",
         SRC / "WhiteAnchorDetector.java",
         TEST,
     ]

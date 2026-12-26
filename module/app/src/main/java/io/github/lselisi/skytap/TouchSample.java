@@ -4,48 +4,30 @@ import android.view.MotionEvent;
 
 final class TouchSample {
     final int actionMasked;
-    final int actionIndex;
     final int pointerId;
-    final int[] ids;
-    final float[] x;
-    final float[] y;
-    final int screenW;
-    final int screenH;
+    final float nx;
+    final float ny;
     final boolean mainWindowFocused;
 
-    private TouchSample(int actionMasked, int actionIndex, int pointerId, int[] ids,
-                        float[] x, float[] y, int screenW, int screenH, boolean focused) {
+    private TouchSample(int actionMasked, int pointerId, float nx, float ny, boolean mainWindowFocused) {
         this.actionMasked = actionMasked;
-        this.actionIndex = actionIndex;
         this.pointerId = pointerId;
-        this.ids = ids;
-        this.x = x;
-        this.y = y;
-        this.screenW = screenW;
-        this.screenH = screenH;
-        this.mainWindowFocused = focused;
+        this.nx = nx;
+        this.ny = ny;
+        this.mainWindowFocused = mainWindowFocused;
     }
 
-    static TouchSample capture(MotionEvent ev, int screenW, int screenH, boolean focused) {
-        int n = ev.getPointerCount();
-        int[] ids = new int[n];
-        float[] x = new float[n];
-        float[] y = new float[n];
-        for (int i = 0; i < n; i++) {
-            ids[i] = ev.getPointerId(i);
-            x[i] = ev.getRawX(i);
-            y[i] = ev.getRawY(i);
+    static TouchSample capture(MotionEvent ev, int screenW, int screenH, boolean mainWindowFocused) {
+        int action = ev.getActionMasked();
+        int index = ev.getActionIndex();
+        int pointerId = index >= 0 && index < ev.getPointerCount() ? ev.getPointerId(index) : -1;
+        float nx = -1f;
+        float ny = -1f;
+        if ((action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN)
+                && pointerId >= 0 && screenW > 0 && screenH > 0) {
+            nx = ev.getRawX(index) / screenW;
+            ny = ev.getRawY(index) / screenH;
         }
-        int actionMasked = ev.getActionMasked();
-        int actionIndex = ev.getActionIndex();
-        int pid = (actionIndex >= 0 && actionIndex < n) ? ids[actionIndex] : -1;
-        return new TouchSample(actionMasked, actionIndex, pid, ids, x, y, screenW, screenH, focused);
-    }
-
-    int indexOf(int pointerId) {
-        for (int i = 0; i < ids.length; i++) {
-            if (ids[i] == pointerId) return i;
-        }
-        return -1;
+        return new TouchSample(action, pointerId, nx, ny, mainWindowFocused);
     }
 }

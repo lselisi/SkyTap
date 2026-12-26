@@ -17,16 +17,15 @@ def update_readme(artifacts, version, version_code, release, path=README, source
     if AUTO_BEGIN not in text or AUTO_END not in text:
         print("README auto-config markers not found; skipped README update")
         return
-    z_shift = protocol.protocol_zone("ZONE_SHIFT", source)
-    z_c = protocol.protocol_zone("ZONE_C", source)
+    z_h = protocol.protocol_zone("ZONE_H", source)
     lines = [
         AUTO_BEGIN,
         "## 版本与下载（由 build.py 自动生成）",
         "",
         f"- 版本：**v{version}**（versionCode `{version_code}`）",
         f"- 构建类型：**{'Release' if release else 'Debug'}**",
-        f"- Shift（H）：X `{num(z_shift[0]*100)}%–{num(z_shift[2]*100)}%`，Y `{num(z_shift[1]*100)}%–{num(z_shift[3]*100)}%`",
-        f"- C（左下）：X `{num(z_c[0]*100)}%–{num(z_c[2]*100)}%`，Y `{num(z_c[1]*100)}%–{num(z_c[3]*100)}%`",
+        f"- Shift（H）：X `{num(z_h[0]*100)}%–{num(z_h[2]*100)}%`，Y `{num(z_h[1]*100)}%–{num(z_h[3]*100)}%`",
+        "- H 区触发成功后冷却 10 秒，冷却期内不会再次触发",
         "",
         "| 文件 | 大小 | SHA-256 |",
         "|---|---:|---|",

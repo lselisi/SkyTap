@@ -2,6 +2,7 @@ package io.github.lselisi.skytap;
 
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.SurfaceView;
 
@@ -11,18 +12,15 @@ final class TouchController {
     private final Handler handler;
     private final BridgeClient bridge = new BridgeClient();
     private final ScreenProbe probe;
+    private final Cooldown cooldown = new Cooldown();
 
-    private boolean activityFocused = false;
+    private boolean activityFocused;
     private WeakReference<SurfaceView> lastSurface = new WeakReference<SurfaceView>(null);
 
     private int shiftPointer = -1;
-    private boolean shiftPending = false;
-    private boolean shiftActive = false;
-    private long shiftGen = 0L;
-
-    private final CHoldGate cGate = new CHoldGate();
-
-    private volatile boolean cTracking = false;
+    private boolean shiftPending;
+    private boolean shiftActive;
+    private long shiftGen;
 
     private final Runnable shiftWatchdog = new Runnable() {
         @Override
@@ -32,39 +30,7 @@ final class TouchController {
             shiftPointer = -1;
             ++shiftGen;
             boolean ok = bridge.shiftUp();
-            Diag.w("SHIFT watchdog released after max hold; send=" + ok);
-        }
-    };
-
-    private final Runnable cLongPress = new Runnable() {
-        @Override
-        public void run() {
-            if (!cGate.isWaiting() || cGate.pointer() < 0) return;
-            if (!activityFocused) {
-                clearC(false);
-                return;
-            }
-            final long gen = cGate.generation();
-            final int pid = cGate.pointer();
-            if (!cGate.startProbe(pid, gen)) return;
-            Diag.i("C long-press reached; B checking...");
-            probe.verify(lastSurface, new ScreenProbe.Callback() {
-                @Override
-                public void onResult(boolean pass) {
-                    int result = cGate.onProbeResult(pid, gen, pass);
-                    if (result == CHoldGate.RESULT_STALE) return;
-                    cTracking = cGate.isTracking();
-                    if (result == CHoldGate.RESULT_TRIGGER) {
-                        if (bridge.shortPressC()) {
-                            Diag.i("B pass -> C short press " + Protocol.C_SHORT_MS + "ms");
-                        } else {
-                            Diag.i("B pass but daemon unavailable -> C not triggered");
-                        }
-                    } else {
-                        Diag.i("B deny -> C not triggered");
-                    }
-                }
-            });
+            Diag.w("SHIFT watchdog released; send=" + ok);
         }
     };
 
@@ -84,20 +50,18 @@ final class TouchController {
         });
     }
 
-    boolean isTrackingC() {
-        return cTracking;
-    }
-
     void onWindowFocus(final boolean hasFocus) {
         handler.post(new Runnable() {
             @Override
             public void run() {
                 if (hasFocus) {
-                    activityFocused = true;
-                    Diag.i("A+ main window focused");
+                    if (!activityFocused) {
+                        activityFocused = true;
+                        Diag.i("A+ main window focused");
+                    }
                 } else {
                     activityFocused = false;
-                    cancelGestures("window focus lost");
+                    cancelShift("window focus lost");
                 }
             }
         });
@@ -105,9 +69,9 @@ final class TouchController {
 
     private void handleSample(TouchSample s, SurfaceView surfaceView) {
         if (!s.mainWindowFocused) {
-            if (activityFocused || shiftActive || shiftPending || cGate.pointer() >= 0) {
+            if (activityFocused || shiftActive || shiftPending) {
                 activityFocused = false;
-                cancelGestures("A- main window not focused");
+                cancelShift("A- main window not focused");
             }
             return;
         }
@@ -119,61 +83,33 @@ final class TouchController {
 
         switch (s.actionMasked) {
             case MotionEvent.ACTION_DOWN:
-            case MotionEvent.ACTION_POINTER_DOWN: {
-                int idx = s.actionIndex;
-                if (idx < 0 || idx >= s.ids.length || s.screenW <= 0 || s.screenH <= 0) break;
-                int pid = s.ids[idx];
-                float nx = s.x[idx] / s.screenW;
-                float ny = s.y[idx] / s.screenH;
-                if (shiftPointer == -1 && Protocol.inZone(Protocol.ZONE_SHIFT, nx, ny)) {
-                    startShift(pid);
-                }
-                if (cGate.pointer() == -1 && Protocol.inZone(Protocol.ZONE_C, nx, ny)) {
-                    startC(pid);
-                }
-                break;
-            }
-            case MotionEvent.ACTION_MOVE: {
-                if (cGate.isTracking()) {
-                    int idx = s.indexOf(cGate.pointer());
-                    if (idx < 0) {
-                        clearC(true);
-                        break;
-                    }
-                    float nx = s.x[idx] / s.screenW;
-                    float ny = s.y[idx] / s.screenH;
-
-                    if (nx < Protocol.ZONE_C[0] - 0.006f || nx > Protocol.ZONE_C[2] + 0.006f
-                            || ny < Protocol.ZONE_C[1] - 0.006f || ny > Protocol.ZONE_C[3] + 0.006f) {
-                        clearC(true);
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (shiftPointer == -1 && s.pointerId >= 0 && Protocol.inZone(s.nx, s.ny)) {
+                    if (cooldown.isActive(SystemClock.elapsedRealtime())) {
+                        Diag.i("H zone down ignored: cooldown");
+                    } else {
+                        startShift(s.pointerId);
                     }
                 }
                 break;
-            }
             case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_POINTER_UP: {
-                int pid = s.pointerId;
-                if (pid == shiftPointer) {
+            case MotionEvent.ACTION_POINTER_UP:
+                if (s.pointerId == shiftPointer) {
                     boolean wasActive = shiftActive;
-                    releaseShift(true, "pointer up");
-                    if (!wasActive) {
-                        Diag.i("H gesture ended before B result");
-                    }
+                    releaseShift("pointer up");
+                    if (!wasActive) Diag.i("H gesture ended before B result");
                 }
-                if (pid == cGate.pointer()) clearC(false);
                 break;
-            }
-            case MotionEvent.ACTION_CANCEL: {
-                cancelGestures("touch cancel");
+            case MotionEvent.ACTION_CANCEL:
+                cancelShift("touch cancel");
                 break;
-            }
             default:
                 break;
         }
     }
 
-    private void startShift(final int pid) {
-        shiftPointer = pid;
+    private void startShift(final int pointerId) {
+        shiftPointer = pointerId;
         shiftPending = true;
         shiftActive = false;
         final long gen = ++shiftGen;
@@ -181,66 +117,43 @@ final class TouchController {
         probe.verify(lastSurface, new ScreenProbe.Callback() {
             @Override
             public void onResult(boolean pass) {
-                if (gen != shiftGen || !shiftPending || shiftPointer != pid) return;
+                if (gen != shiftGen || !shiftPending || shiftPointer != pointerId) return;
                 shiftPending = false;
-                if (pass) {
-                    if (bridge.shiftDown()) {
-                        shiftActive = true;
-                        Diag.i("B pass -> SHIFT DOWN");
-                        handler.removeCallbacks(shiftWatchdog);
-                        handler.postDelayed(shiftWatchdog, Protocol.SHIFT_MAX_HOLD_MS);
-                    } else {
-                        Diag.w("B pass but daemon unavailable -> SHIFT not triggered");
-                        shiftPointer = -1;
-                    }
-                } else {
+                if (!pass) {
                     Diag.i("B deny -> SHIFT not triggered");
                     shiftPointer = -1;
+                    return;
                 }
+                if (!bridge.shiftDown()) {
+                    Diag.w("B pass but daemon unavailable -> SHIFT not triggered");
+                    shiftPointer = -1;
+                    return;
+                }
+                shiftActive = true;
+                cooldown.start(SystemClock.elapsedRealtime(), Protocol.SHIFT_COOLDOWN_MS);
+                Diag.i("B pass -> SHIFT DOWN; cooldown " + Protocol.SHIFT_COOLDOWN_MS + "ms");
+                handler.removeCallbacks(shiftWatchdog);
+                handler.postDelayed(shiftWatchdog, Protocol.SHIFT_MAX_HOLD_MS);
             }
         });
     }
 
-    private void releaseShift(boolean sendUp, String reason) {
+    private void releaseShift(String reason) {
         boolean wasActive = shiftActive;
         shiftActive = false;
         shiftPending = false;
         shiftPointer = -1;
         ++shiftGen;
         handler.removeCallbacks(shiftWatchdog);
-        if (wasActive && sendUp) {
+        if (wasActive) {
             boolean ok = bridge.shiftUp();
             Diag.i("SHIFT UP (" + reason + "); send=" + ok);
         }
     }
 
-    private void startC(int pid) {
-        if (!cGate.begin(pid)) return;
-        cTracking = true;
-        handler.removeCallbacks(cLongPress);
-        handler.postDelayed(cLongPress, Protocol.C_LONGPRESS_MS);
-        Diag.i("C zone down; arming " + Protocol.C_LONGPRESS_MS + "ms long-press");
-    }
-
-    private void clearC(boolean logCancel) {
-        handler.removeCallbacks(cLongPress);
-        boolean wasWaiting = cGate.isWaiting();
-        int pid = cGate.pointer();
-        if (pid >= 0) {
-            cGate.release(pid);
-        } else {
-            cGate.cancel();
-        }
-        cTracking = false;
-        if (logCancel && wasWaiting) {
-            Diag.i("C long-press cancelled");
-        }
-    }
-
-    private void cancelGestures(String reason) {
-        boolean any = shiftActive || shiftPending || shiftPointer >= 0 || cGate.pointer() >= 0;
-        releaseShift(true, reason);
-        clearC(true);
-        if (any) Diag.i("gestures cancelled: " + reason);
+    private void cancelShift(String reason) {
+        boolean any = shiftActive || shiftPending || shiftPointer >= 0;
+        releaseShift(reason);
+        if (any) Diag.i("gesture cancelled: " + reason);
     }
 }

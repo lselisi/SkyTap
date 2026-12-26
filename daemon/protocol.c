@@ -38,8 +38,5 @@ struct stx_parse_result skytap_protocol_parse(char *line, int *authed) {
     if (strcmp(line, STX_CMD_SHIFT_UP) == 0) {
         return make_result(STX_ACTION_SHIFT_UP, NULL, 0);
     }
-    if (strcmp(line, STX_CMD_C) == 0) {
-        return make_result(STX_ACTION_PRESS_C, NULL, 0);
-    }
     return make_result(STX_ACTION_INVALID, STX_RESP_ERR "\n", 0);
 }
